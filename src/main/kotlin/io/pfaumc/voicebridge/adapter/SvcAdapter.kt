@@ -108,11 +108,19 @@ class SvcAdapter(private val plugin: VoiceBridgePlugin) : VoicechatPlugin {
 
     /**
      * Called when an SVC player sends a microphone packet.
-     * Relay this audio to PV players via the AudioRelay.
+     * Drops it if the player is muted via PV's `/vmute`; otherwise relays it to PV players via the AudioRelay.
      */
     private fun onMicrophonePacket(event: MicrophonePacketEvent) {
         val senderConnection = event.senderConnection ?: return
         val senderUuid = senderConnection.player.uuid
+
+        // Enforce PV moderation mutes (/vmute) on SVC players. Cancelling stops SVC from
+        // delivering the packet to SVC listeners, and returning skips the relay to PV.
+        if (pvAdapter?.isVoiceMuted(senderUuid) == true) {
+            event.cancel()
+            return
+        }
+
         val packet = event.packet
         val opusData = packet.opusEncodedData
         if (opusData.isEmpty()) return

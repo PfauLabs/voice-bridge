@@ -301,6 +301,15 @@ class PvAdapter(private val plugin: VoiceBridgePlugin) : AddonInitializer {
     }
 
     /**
+     * Whether a player is muted by PV's server-side moderation mute (`/vmute`).
+     *
+     * PV only enforces mutes on its own UDP receive path, so audio from SVC players
+     * must be checked against the mute manager by the bridge.
+     */
+    fun isVoiceMuted(playerUuid: UUID): Boolean =
+        ::voiceServer.isInitialized && voiceServer.muteManager.getMute(playerUuid).isPresent
+
+    /**
      * Register a fake UDP connection for an SVC-only player so PV clients see a voice icon.
      */
     fun registerBridgedConnection(playerUuid: UUID) {
