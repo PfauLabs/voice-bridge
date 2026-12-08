@@ -23,7 +23,7 @@ import java.util.logging.Logger
  *
  * Implements VoicechatPlugin to hook into SVC's server-side API.
  * - Listens for MicrophonePacketEvents from SVC players and relays to PV players via AudioRelay.
- * - Creates EntityAudioChannels to relay audio FROM PV players TO SVC players.
+ * - Creates EntityAudioChannels (keyed by the PV player's UUID) to relay audio FROM PV players TO SVC players.
  *
  * Registration: This class must be registered as a VoicechatPlugin via SVC's service discovery.
  * On Paper/Bukkit, this is done via BukkitVoicechatService.
@@ -159,8 +159,10 @@ class SvcAdapter(private val plugin: VoiceBridgePlugin) : VoicechatPlugin {
         var channel = outboundChannels[senderUuid]
         if (channel == null) {
             val entity = api.fromEntity(senderPlayer)
-            val channelId = UUID.nameUUIDFromBytes("voice-bridge-$senderUuid".toByteArray())
-            val newChannel = api.createEntityAudioChannel(channelId, entity)
+            // The channel ID must be the speaker's own UUID: SVC clients look up per-player
+            // volume (and mute, i.e. volume 0) by audio channel ID. Dual-mod senders and
+            // listeners are excluded, so this never collides with the player's native SVC channel.
+            val newChannel = api.createEntityAudioChannel(senderUuid, entity)
             if (newChannel == null) {
                 logger.warning("Failed to create EntityAudioChannel for PV player $senderUuid")
                 BridgeMetrics.droppedFrames.incrementAndGet()
